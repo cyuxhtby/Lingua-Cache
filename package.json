@@ -2,6 +2,9 @@
   "name": "Lingua-Cache",
   "description": "WebVR Language Learning.",
   "version": "0.3.0",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "start": "webpack serve --config webpack.config.js --open",
     "build": "webpack --config webpack.config.js"
