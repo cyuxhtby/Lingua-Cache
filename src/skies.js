@@ -191,10 +191,11 @@ export const paintAuroraCanvas = (presetId, width = 1024, height = 512) => {
         }
       }
 
-      const calm = [3, 5, 12];
-      r = mix(r, calm[0], read * 0.9);
-      g = mix(g, calm[1], read * 0.9);
-      b = mix(b, calm[2], read * 0.9);
+      // Soft reading band keeps white text readable without wiping the aurora
+      const calm = [10, 22, 42];
+      r = mix(r, calm[0], read * 0.5);
+      g = mix(g, calm[1], read * 0.5);
+      b = mix(b, calm[2], read * 0.5);
 
       const nadir = clamp01((v - 0.84) / 0.16);
       r = mix(r, p.deep[0], nadir * 0.55);

@@ -1,8 +1,8 @@
 import { db, collection, getDocs } from './firebase.js';
 import { variantScenes, paintAuroraCanvas } from './skies.js';
 import { LANGUAGES, STARTER_PHRASES, normalizeLang } from './languages.js';
+import { registerLocomotion, hopRigForward, teleportRigTo } from './locomotion.js';
 
-const FONT = 'https://cdn.aframe.io/fonts/Roboto-msdf.json';
 const SCENES = variantScenes.map((scene) => ({ ...scene }));
 const DEFAULT_LANG = 'es';
 
@@ -11,41 +11,34 @@ let phrases = [];
 let states = [];
 let activeSceneId = 'aurora';
 let activeLang = DEFAULT_LANG;
-const skyUrls = {};
+let skiesReady = false;
 
-const revokeSkyUrl = (sceneId) => {
-  if (skyUrls[sceneId]) {
-    URL.revokeObjectURL(skyUrls[sceneId]);
-    delete skyUrls[sceneId];
+const ensureAssetsImg = (id) => {
+  const assets = document.querySelector('a-assets');
+  if (!assets) return null;
+  let img = document.getElementById(id);
+  if (!img) {
+    img = document.createElement('img');
+    img.id = id;
+    img.crossOrigin = 'anonymous';
+    assets.appendChild(img);
   }
+  return img;
 };
 
-const ensureSkyUrl = (sceneId) =>
-  new Promise((resolve) => {
-    if (skyUrls[sceneId]) {
-      resolve(skyUrls[sceneId]);
-      return;
+const bakeSkies = () => {
+  SCENES.forEach((scene) => {
+    const canvas = paintAuroraCanvas(scene.id, 1536, 768);
+    if (!canvas) return;
+    const img = ensureAssetsImg(`sky-${scene.id}`);
+    if (img) {
+      img.src = canvas.toDataURL('image/jpeg', 0.88);
     }
-    const canvas = paintAuroraCanvas(sceneId);
-    if (!canvas || !canvas.toBlob) {
-      resolve(null);
-      return;
-    }
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          resolve(null);
-          return;
-        }
-        skyUrls[sceneId] = URL.createObjectURL(blob);
-        resolve(skyUrls[sceneId]);
-      },
-      'image/jpeg',
-      0.88
-    );
   });
+  skiesReady = true;
+};
 
-const setScene = async (sceneId) => {
+const setScene = (sceneId) => {
   const scene = SCENES.find((s) => s.id === sceneId);
   if (!scene) return;
   activeSceneId = sceneId;
@@ -56,30 +49,27 @@ const setScene = async (sceneId) => {
   const sky = document.querySelector('#world-sky');
   if (!sky) return;
 
-  const url = await ensureSkyUrl(sceneId);
-  if (url) {
-    sky.setAttribute('src', url);
+  const assetId = `sky-${sceneId}`;
+  const img = document.getElementById(assetId);
+  if (img && img.src) {
+    // Force refresh so a-sky picks up the new map
+    sky.removeAttribute('src');
+    sky.setAttribute('src', `#${assetId}`);
   } else {
     sky.setAttribute('src', '#sky-fallback');
   }
 };
 
-/** Gallery aisle: two columns ahead, clear path down the middle. */
+/** One phrase ahead of the next — a quiet path, no overlapping cards. */
 const layoutPositions = (count) => {
   const positions = [];
-  const spacingZ = 4.2;
-  const xLeft = -2.4;
-  const xRight = 2.4;
-
   for (let i = 0; i < count; i += 1) {
-    const row = Math.floor(i / 2);
-    const left = i % 2 === 0;
+    const side = i % 2 === 0 ? -1 : 1;
     positions.push({
-      x: left ? xLeft : xRight,
-      y: 1.55,
-      z: -4 - row * spacingZ,
-      // Face the aisle so cards read as you walk forward
-      ry: left ? 25 : -25,
+      x: side * 2.1,
+      y: 1.65,
+      z: -3.5 - i * 3.8,
+      ry: side * 18,
     });
   }
   return positions;
@@ -89,6 +79,59 @@ const clearPhrases = () => {
   const root = document.querySelector('#phrase-field');
   if (root) root.innerHTML = '';
   states = [];
+};
+
+/** Canvas labels avoid broken MSDF glyph boxes and support many scripts. */
+const paintPhraseLabel = (value) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const text = String(value || '');
+  ctx.font = '600 92px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+  const metrics = ctx.measureText(text);
+  const padX = 48;
+  const padY = 36;
+  const boxW = Math.min(canvas.width - 40, Math.max(220, metrics.width + padX * 2));
+  const boxH = 140;
+  const boxX = (canvas.width - boxW) / 2;
+  const boxY = (canvas.height - boxH) / 2;
+
+  // Soft halo behind glyphs for contrast, not a hard card
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.2)';
+  ctx.beginPath();
+  const r = 28;
+  ctx.moveTo(boxX + r, boxY);
+  ctx.arcTo(boxX + boxW, boxY, boxX + boxW, boxY + boxH, r);
+  ctx.arcTo(boxX + boxW, boxY + boxH, boxX, boxY + boxH, r);
+  ctx.arcTo(boxX, boxY + boxH, boxX, boxY, r);
+  ctx.arcTo(boxX, boxY, boxX + boxW, boxY, r);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.75)';
+  ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  return canvas;
+};
+
+const applyLabelCanvas = (plane, canvas) => {
+  // Data URLs are the reliable path for a-plane in A-Frame 1.2
+  const url = canvas.toDataURL('image/png');
+  plane.setAttribute('material', {
+    shader: 'flat',
+    src: url,
+    transparent: true,
+    opacity: 1,
+    side: 'double',
+    npot: true,
+  });
 };
 
 const spawnPhrases = () => {
@@ -104,37 +147,28 @@ const spawnPhrases = () => {
     entity.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
     entity.setAttribute('rotation', `0 ${pos.ry} 0`);
 
-    const box = document.createElement('a-box');
-    box.classList.add('clickable');
-    box.setAttribute('width', 2.8);
-    box.setAttribute('height', 1.0);
-    box.setAttribute('depth', 0.06);
-    box.setAttribute('color', '#0b1220');
-    box.setAttribute('opacity', 0.72);
-
-    const text = document.createElement('a-text');
-    text.classList.add('foreign-text');
-    text.setAttribute('value', phrase.main);
-    text.setAttribute('align', 'center');
-    text.setAttribute('width', 2.6);
-    text.setAttribute('color', '#f8fafc');
-    text.setAttribute('font', FONT);
-    text.setAttribute('negate', 'false');
-    text.setAttribute('position', '0 0 0.05');
+    const label = document.createElement('a-plane');
+    label.classList.add('clickable', 'foreign-text');
+    label.dataset.main = phrase.main;
+    label.dataset.sub = phrase.sub;
+    label.setAttribute('width', 3.4);
+    label.setAttribute('height', 0.85);
+    label.setAttribute('material', 'shader: flat; transparent: true; opacity: 1; side: double');
 
     states[index] = 'main';
-    box.addEventListener('click', () => {
+    applyLabelCanvas(label, paintPhraseLabel(phrase.main));
+
+    label.addEventListener('click', () => {
       if (states[index] === 'main') {
-        text.setAttribute('value', phrase.sub);
+        applyLabelCanvas(label, paintPhraseLabel(phrase.sub));
         states[index] = 'sub';
       } else {
-        text.setAttribute('value', phrase.main);
+        applyLabelCanvas(label, paintPhraseLabel(phrase.main));
         states[index] = 'main';
       }
     });
 
-    box.appendChild(text);
-    entity.appendChild(box);
+    entity.appendChild(label);
     root.appendChild(entity);
   });
 };
@@ -154,7 +188,37 @@ const setLanguage = (langId) => {
   if (langSelect) langSelect.value = langId;
 
   const rig = document.querySelector('#rig');
-  if (rig) rig.setAttribute('position', '0 0 1.5');
+  if (rig) rig.setAttribute('position', '0 0 1.2');
+};
+
+const wireNav = () => {
+  const rig = document.querySelector('#rig');
+  const camera = document.querySelector('#player-camera');
+  const stepBtn = document.querySelector('#step-control');
+  const floor = document.querySelector('.teleport-floor');
+
+  const doHop = (event) => {
+    if (event) event.stopPropagation();
+    hopRigForward(rig, camera, 3.4);
+  };
+
+  if (stepBtn) {
+    stepBtn.addEventListener('click', doHop);
+  }
+
+  if (floor) {
+    floor.addEventListener('click', (event) => {
+      if (!event.detail || !event.detail.intersection) return;
+      teleportRigTo(rig, camera, event.detail.intersection.point);
+    });
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      event.preventDefault();
+      doHop();
+    }
+  });
 };
 
 const buildHud = () => {
@@ -182,7 +246,10 @@ const buildHud = () => {
       skySelect.appendChild(opt);
     });
     skySelect.value = activeSceneId;
-    skySelect.addEventListener('change', () => setScene(skySelect.value));
+    skySelect.addEventListener('change', () => {
+      if (!skiesReady) bakeSkies();
+      setScene(skySelect.value);
+    });
   }
 };
 
@@ -214,15 +281,42 @@ const whenSceneReady = (callback) => {
   }
 };
 
+const wireStepBillboard = () => {
+  const rig = document.querySelector('#rig');
+  const camera = document.querySelector('#player-camera');
+  const billboard = document.querySelector('#step-billboard');
+  if (!billboard) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#4ade80';
+  ctx.font = '600 72px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('step', canvas.width / 2, canvas.height / 2);
+  applyLabelCanvas(billboard, canvas);
+
+  billboard.addEventListener('click', (event) => {
+    event.stopPropagation();
+    hopRigForward(rig, camera, 3.4);
+  });
+};
+
+// Register before the scene finishes parsing entities that use it
+registerLocomotion();
+
 document.addEventListener('DOMContentLoaded', () => {
   buildHud();
   fetchPhrases();
 
   whenSceneReady(() => {
+    bakeSkies();
     setScene(activeSceneId);
+    wireNav();
+    wireStepBillboard();
   });
-});
-
-window.addEventListener('beforeunload', () => {
-  Object.keys(skyUrls).forEach(revokeSkyUrl);
 });
