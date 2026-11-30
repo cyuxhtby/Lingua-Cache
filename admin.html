@@ -3,16 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <title>Admin</title>
-  <link rel="icon" type="image/png" href="public/favicon.png">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <style>
+    body {
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      max-width: 28rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #0f172a;
+    }
+    form { display: grid; gap: 0.75rem; }
+    input, select, button {
+      font: inherit;
+      padding: 0.55rem 0.65rem;
+    }
+  </style>
 </head>
 <body>
   <h1>Admin Console</h1>
-  
   <form id="phrase-form">
-    <input type="text" id="foreign-phrase" placeholder="Foreign Phrase" required>
-    <input type="text" id="english-translation" placeholder="English Translation" required>
+    <select id="language" required>
+      <option value="" disabled selected>Language</option>
+      <option value="es">Spanish</option>
+      <option value="fr">French</option>
+      <option value="de">German</option>
+      <option value="tr">Turkish</option>
+      <option value="fi">Finnish</option>
+    </select>
+    <input type="text" id="foreign-phrase" placeholder="Phrase" required>
+    <input type="text" id="english-translation" placeholder="English" required>
     <button type="submit">Add Phrase</button>
   </form>
-  <script type="module" src="src/admin.js"></script>
 </body>
 </html>

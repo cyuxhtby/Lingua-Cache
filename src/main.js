@@ -1,11 +1,15 @@
 import { db, collection, getDocs } from './firebase.js';
 import { variantScenes, paintAuroraCanvas } from './skies.js';
+import { LANGUAGES, STARTER_PHRASES, normalizeLang } from './languages.js';
 
+const FONT = 'https://cdn.aframe.io/fonts/Roboto-msdf.json';
 const SCENES = variantScenes.map((scene) => ({ ...scene }));
 
+let allPhrases = [];
 let phrases = [];
 let states = [];
 let activeSceneId = 'aurora';
+let activeLang = null;
 const skyCanvases = {};
 
 const getSkyMesh = () => {
@@ -14,7 +18,6 @@ const getSkyMesh = () => {
   return sky.getObject3D('mesh') || null;
 };
 
-/** Apply a canvas directly — more reliable than data-URL src swaps on a-sky. */
 const applySkyCanvas = (canvas) => {
   const sky = document.querySelector('#world-sky');
   const mesh = getSkyMesh();
@@ -31,7 +34,6 @@ const applySkyCanvas = (canvas) => {
     texture.encoding = THREE.sRGBEncoding;
   }
 
-  // Leave solid-color mode so the map shows
   sky.removeAttribute('color');
   mesh.material.map = texture;
   mesh.material.color.setHex(0xffffff);
@@ -58,16 +60,12 @@ const setScene = (sceneId) => {
   });
 
   const canvas = ensureSkyCanvas(sceneId);
-  const applied = applySkyCanvas(canvas);
-  if (!applied) {
-    // Mesh may not exist yet — retry when a-sky is ready
+  if (!applySkyCanvas(canvas)) {
     const sky = document.querySelector('#world-sky');
     if (sky) {
       sky.addEventListener(
         'object3dset',
-        () => {
-          applySkyCanvas(ensureSkyCanvas(sceneId));
-        },
+        () => applySkyCanvas(ensureSkyCanvas(sceneId)),
         { once: true }
       );
     }
@@ -102,6 +100,8 @@ const buildScenePicker = () => {
     label.setAttribute('align', 'center');
     label.setAttribute('width', 1.6);
     label.setAttribute('color', '#ffffff');
+    label.setAttribute('font', FONT);
+    label.setAttribute('negate', 'false');
     label.setAttribute('position', '0 0.12 0');
     label.setAttribute('rotation', '-90 0 0');
     btn.appendChild(label);
@@ -115,38 +115,161 @@ const buildScenePicker = () => {
   });
 };
 
-const updateText = () => {
-  const clickableBoxes = document.querySelectorAll('.clickable');
-  if (clickableBoxes.length === 0) {
-    return;
+/** Scatter phrases through space so walking between them is the review loop. */
+const layoutPositions = (count) => {
+  const positions = [];
+  const cols = Math.max(2, Math.ceil(Math.sqrt(count)));
+  const spacing = 3.6;
+  for (let i = 0; i < count; i += 1) {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const x = (col - (cols - 1) / 2) * spacing;
+    const z = -3.5 - row * spacing;
+    const y = 1.45 + (i % 3) * 0.2;
+    positions.push({ x, y, z });
   }
-  clickableBoxes.forEach((box, index) => {
-    const text = box.querySelector('.foreign-text');
-    if (phrases[index]) {
-      text.setAttribute('value', phrases[index].main);
-      states[index] = 'main';
+  return positions;
+};
 
-      box.addEventListener('click', () => {
-        if (states[index] === 'main') {
-          text.setAttribute('value', phrases[index].sub);
-          states[index] = 'sub';
-        } else {
-          text.setAttribute('value', phrases[index].main);
-          states[index] = 'main';
-        }
-      });
-    }
+const clearPhrases = () => {
+  const root = document.querySelector('#phrase-field');
+  if (root) root.innerHTML = '';
+  states = [];
+};
+
+const spawnPhrases = () => {
+  clearPhrases();
+  const root = document.querySelector('#phrase-field');
+  if (!root || phrases.length === 0) return;
+
+  const positions = layoutPositions(phrases.length);
+
+  phrases.forEach((phrase, index) => {
+    const pos = positions[index];
+    const entity = document.createElement('a-entity');
+    entity.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+    entity.setAttribute('look-at', '#player-camera');
+
+    const box = document.createElement('a-box');
+    box.classList.add('clickable');
+    box.setAttribute('width', 3.2);
+    box.setAttribute('height', 1.1);
+    box.setAttribute('depth', 0.08);
+    box.setAttribute('color', '#020617');
+    box.setAttribute('opacity', 0.32);
+
+    const text = document.createElement('a-text');
+    text.classList.add('foreign-text');
+    text.setAttribute('value', phrase.main);
+    text.setAttribute('align', 'center');
+    text.setAttribute('width', 3);
+    text.setAttribute('color', '#ffffff');
+    text.setAttribute('font', FONT);
+    text.setAttribute('negate', 'false');
+    text.setAttribute('position', '0 0 0.06');
+
+    states[index] = 'main';
+    box.addEventListener('click', () => {
+      if (states[index] === 'main') {
+        text.setAttribute('value', phrase.sub);
+        states[index] = 'sub';
+      } else {
+        text.setAttribute('value', phrase.main);
+        states[index] = 'main';
+      }
+    });
+
+    box.appendChild(text);
+    entity.appendChild(box);
+    root.appendChild(entity);
   });
+};
+
+const phrasesForLang = (langId) => {
+  const fromDb = allPhrases.filter((p) => normalizeLang(p.lang) === langId);
+  if (fromDb.length > 0) return fromDb;
+  return (STARTER_PHRASES[langId] || []).map((p) => ({ ...p, lang: langId }));
+};
+
+const enterLanguage = (langId) => {
+  activeLang = langId;
+  phrases = phrasesForLang(langId);
+  spawnPhrases();
+
+  const lobby = document.getElementById('lobby');
+  if (lobby) lobby.hidden = true;
+
+  const langBadge = document.getElementById('lang-badge');
+  if (langBadge) {
+    const meta = LANGUAGES.find((l) => l.id === langId);
+    langBadge.textContent = meta ? meta.label : langId;
+    langBadge.hidden = false;
+  }
+
+  const changeBtn = document.getElementById('change-lang');
+  if (changeBtn) changeBtn.hidden = false;
+
+  // Drop the player at the near edge of the field
+  const rig = document.querySelector('#rig');
+  if (rig) rig.setAttribute('position', '0 0 2');
+};
+
+const showLobby = () => {
+  activeLang = null;
+  clearPhrases();
+
+  const lobby = document.getElementById('lobby');
+  if (lobby) lobby.hidden = false;
+
+  const langBadge = document.getElementById('lang-badge');
+  if (langBadge) langBadge.hidden = true;
+
+  const changeBtn = document.getElementById('change-lang');
+  if (changeBtn) changeBtn.hidden = true;
+
+  const rig = document.querySelector('#rig');
+  if (rig) rig.setAttribute('position', '0 0 0');
+};
+
+const buildLobby = () => {
+  const grid = document.getElementById('lang-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  LANGUAGES.forEach((lang) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lang-btn';
+    btn.textContent = lang.label;
+    btn.addEventListener('click', () => enterLanguage(lang.id));
+    grid.appendChild(btn);
+  });
+
+  const changeBtn = document.getElementById('change-lang');
+  if (changeBtn) {
+    changeBtn.addEventListener('click', showLobby);
+  }
 };
 
 const fetchPhrases = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, 'phrases'));
-    phrases = querySnapshot.docs.map((doc) => doc.data());
-    console.log('Fetched phrases:', phrases);
-    updateText();
+    allPhrases = querySnapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        main: data.main,
+        sub: data.sub,
+        lang: normalizeLang(data.lang),
+      };
+    });
+    console.log('Fetched phrases:', allPhrases.length);
+    if (activeLang) {
+      phrases = phrasesForLang(activeLang);
+      spawnPhrases();
+    }
   } catch (error) {
     console.error('Error fetching phrases:', error);
+    allPhrases = [];
   }
 };
 
@@ -161,11 +284,12 @@ const whenSceneReady = (callback) => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  buildLobby();
   buildScenePicker();
   fetchPhrases();
+  showLobby();
 
   whenSceneReady(() => {
-    // Bake + show default immediately; others bake on first click
     setScene(activeSceneId);
   });
 });

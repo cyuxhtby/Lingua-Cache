@@ -4,50 +4,144 @@
   <meta charset="UTF-8">
   <title>Lingua Cache</title>
   <meta name="description" content="Language Learning in Virtual Reality">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #060812;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    }
+    #lobby {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      padding: 2rem;
+      background:
+        radial-gradient(ellipse at 50% 20%, rgba(40, 255, 150, 0.12), transparent 55%),
+        radial-gradient(ellipse at 70% 80%, rgba(80, 120, 255, 0.1), transparent 50%),
+        #060812;
+      color: #f8fafc;
+      text-align: center;
+    }
+    #lobby[hidden] { display: none !important; }
+    #lobby h1 {
+      margin: 0;
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    #lobby p {
+      margin: 0;
+      max-width: 28rem;
+      color: #94a3b8;
+      font-size: 1.05rem;
+    }
+    #lang-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+      max-width: 36rem;
+      margin-top: 0.5rem;
+    }
+    .lang-btn, #change-lang {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.65);
+      color: #f8fafc;
+      padding: 0.85rem 1.25rem;
+      font: inherit;
+      font-size: 1rem;
+      cursor: pointer;
+      border-radius: 0.35rem;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .lang-btn:hover, #change-lang:hover {
+      border-color: #4ade80;
+      background: rgba(15, 23, 42, 0.9);
+    }
+    #hud {
+      position: fixed;
+      top: 0.85rem;
+      left: 0.85rem;
+      z-index: 15;
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      pointer-events: none;
+    }
+    #lang-badge {
+      pointer-events: none;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.7);
+      color: #e2e8f0;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    #change-lang {
+      pointer-events: auto;
+      padding: 0.35rem 0.7rem;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 0.8rem;
+    }
+    #change-lang[hidden], #lang-badge[hidden] { display: none !important; }
+  </style>
 </head>
 <body>
-  <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable, .scene-btn">
-    <!-- Phrase panels: soft dark wash behind glyphs so they stay readable in space -->
-    <a-entity position="-3 1.6 -3">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 45 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
-    </a-entity>
-    <a-entity position="0 1.6 -5">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 0 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
-    </a-entity>
-    <a-entity position="3 1.6 -3">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 -45 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
-    </a-entity>
-    <a-entity position="3 1.6 3">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 -135 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
-    </a-entity>
-    <a-entity position="0 1.6 5">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 180 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
-    </a-entity>
-    <a-entity position="-3 1.6 3">
-      <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#020617" opacity="0.28" class="clickable" rotation="0 135 0">
-        <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
-      </a-box>
+  <div id="lobby">
+    <h1>Lingua Cache</h1>
+    <p>Pick a language. You land in a walkable field of phrases. Click to flip meaning. Look down at home for skies.</p>
+    <div id="lang-grid"></div>
+  </div>
+
+  <div id="hud">
+    <span id="lang-badge" hidden></span>
+    <button type="button" id="change-lang" hidden>Languages</button>
+  </div>
+
+  <a-scene
+    cursor="rayOrigin: mouse"
+    raycaster="objects: .clickable, .scene-btn"
+    background="color: #060812"
+  >
+    <a-entity id="rig" position="0 0 0" wasd-controls="acceleration: 35">
+      <a-entity
+        id="player-camera"
+        camera
+        look-controls
+        position="0 1.6 0"
+      ></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .scene-btn; far: 12"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .scene-btn; far: 12"></a-entity>
     </a-entity>
 
-    <!-- Floor scene picker: abstract aurora spaces (awe above, calm at eye level) -->
+    <!-- Phrases spawn here after a language is chosen -->
+    <a-entity id="phrase-field"></a-entity>
+
+    <!-- Soft ground so walking has a sense of place -->
+    <a-circle
+      position="0 0.01 0"
+      rotation="-90 0 0"
+      radius="28"
+      color="#020617"
+      opacity="0.55"
+    ></a-circle>
+
+    <!-- Sky picker stays at world home -->
     <a-entity id="scene-picker" position="0 0.05 0"></a-entity>
 
     <a-sky id="world-sky" color="#060812"></a-sky>
-
-    <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
-    <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
   </a-scene>
 </body>
 </html>
