@@ -1,5 +1,5 @@
-Classic aurora plate: assets/img/scene.jpg (Lingua Cache original).
+Abstract study spaces are generated at runtime in src/skies.js (Ink, Nebula, Veil, Ember, Abyss).
 
-Floor picker variants (Violet / Ember / Ice / Dusk) are runtime recolors
-of that same plate — same spatial detail and awe threshold, different mood.
+Each sky keeps a dark, calm equatorial band so eye-level white phrase text stays readable,
+with artistic atmosphere pushed toward zenith and nadir.
 No third-party sky APIs or paid assets.

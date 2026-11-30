@@ -8,7 +8,7 @@ const SCENES = variantScenes.map((scene) => ({
 
 let phrases = [];
 let states = [];
-let activeSceneId = 'classic';
+let activeSceneId = 'ink';
 let skyUrls = {};
 
 const setScene = (sceneId) => {
@@ -113,8 +113,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     skyUrls = await buildSkyUrls();
     setScene(activeSceneId);
   } catch (error) {
-    console.error('Sky bake failed, falling back to classic asset', error);
-    const sky = document.querySelector('#world-sky');
-    if (sky) sky.setAttribute('src', '#sky-classic');
+    console.error('Sky bake failed', error);
   }
 });
