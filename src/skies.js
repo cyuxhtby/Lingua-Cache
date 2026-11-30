@@ -102,8 +102,11 @@ const PRESETS = {
   },
 };
 
-const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
+/** 1024×512 keeps Quest/mobile bake under ~1s per scene. */
+export const paintAuroraCanvas = (presetId, width = 1024, height = 512) => {
   const p = PRESETS[presetId];
+  if (!p) return null;
+
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -114,7 +117,6 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
   for (let y = 0; y < height; y += 1) {
     const v = y / (height - 1);
     const read = readingBand(v);
-    // Drama peaks away from eye level (zenith + lower sky), not on the text belt
     const pole = Math.pow(Math.abs(v - 0.48) * 2.05, 1.35);
     const drama = (1 - read) * (0.4 + 0.6 * pole);
 
@@ -122,19 +124,18 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
       const u = x / width;
       const i = (y * width + x) * 4;
 
-      const wash = fbm(u * 2.0 + 0.2, v * 1.5, 5);
+      const wash = fbm(u * 2.0 + 0.2, v * 1.5, 4);
       let r = mix(p.deep[0], p.base[0], 0.3 + 0.7 * wash);
       let g = mix(p.deep[1], p.base[1], 0.3 + 0.7 * wash);
       let b = mix(p.deep[2], p.base[2], 0.3 + 0.7 * wash);
 
-      // Magenta/violet horizon hint — kept soft so it doesn't cook the reading band
-      const horizonGlow = Math.pow(clamp01(1 - Math.abs(v - 0.55) * 7), 2.2) * (1 - read * 0.85);
+      const horizonGlow =
+        Math.pow(clamp01(1 - Math.abs(v - 0.55) * 7), 2.2) * (1 - read * 0.85);
       r = mix(r, p.horizon[0], horizonGlow * 0.45);
       g = mix(g, p.horizon[1], horizonGlow * 0.45);
       b = mix(b, p.horizon[2], horizonGlow * 0.45);
 
-      // Vertical aurora curtains (the awe)
-      const warp = fbm(u * 2.4, v * 3.0, 4) * 0.1;
+      const warp = fbm(u * 2.4, v * 3.0, 3) * 0.1;
       const pillarU = u + warp;
       const pillars = Math.pow(
         Math.abs(Math.sin(pillarU * Math.PI * p.pillars)),
@@ -148,12 +149,11 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
               0.5 *
                 Math.sin(
                   pillarU * Math.PI * (p.pillars * 0.55) +
-                    fbm(u * 3.5, v * 2.0, 3) * 5.0
+                    fbm(u * 3.5, v * 2.0, 2) * 5.0
                 ),
             2.0
           );
 
-      // Strongest in upper sky; secondary wash below — both avoid equator
       const upperBand =
         Math.pow(clamp01((0.42 - v) / 0.38), 0.75) *
         Math.pow(clamp01(v / 0.12), 0.5);
@@ -166,7 +166,7 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
       const flicker = 0.8 + 0.2 * fbm(u * 10.0, v * 5.0, 2);
       const glow = band * curtain * flicker * p.intensity;
 
-      const tint = clamp01(0.25 + 0.75 * fbm(u * 1.6 + 2.0, v * 2.0, 3));
+      const tint = clamp01(0.25 + 0.75 * fbm(u * 1.6 + 2.0, v * 2.0, 2));
       const ar = mix(p.accentA[0], p.accentB[0], tint);
       const ag = mix(p.accentA[1], p.accentB[1], tint);
       const ab = mix(p.accentA[2], p.accentB[2], tint);
@@ -175,13 +175,11 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
       g += ag * glow;
       b += ab * glow;
 
-      // Soft bloom so curtains feel luminous, not flat
       const bloom = Math.pow(Math.max(0, glow), 0.6) * 0.4;
       r += ar * bloom;
       g += ag * bloom;
       b += ab * bloom;
 
-      // Stars outside the reading band
       if (read < 0.4) {
         const sx = Math.floor(u * width * 0.42);
         const sy = Math.floor(v * height * 0.42);
@@ -193,13 +191,11 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
         }
       }
 
-      // Hard guarantee: eye-level stays dark enough for white text
       const calm = [3, 5, 12];
       r = mix(r, calm[0], read * 0.9);
       g = mix(g, calm[1], read * 0.9);
       b = mix(b, calm[2], read * 0.9);
 
-      // Floor slightly deeper so picker discs read cleanly
       const nadir = clamp01((v - 0.84) / 0.16);
       r = mix(r, p.deep[0], nadir * 0.55);
       g = mix(g, p.deep[1], nadir * 0.55);
@@ -213,7 +209,7 @@ const paintAuroraSpace = (presetId, width = 2048, height = 1024) => {
   }
 
   ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL('image/jpeg', 0.88);
+  return canvas;
 };
 
 export const variantScenes = Object.keys(PRESETS).map((id) => ({
@@ -221,11 +217,3 @@ export const variantScenes = Object.keys(PRESETS).map((id) => ({
   label: PRESETS[id].label,
   kind: 'abstract-aurora',
 }));
-
-export const buildSkyUrls = async () => {
-  const urls = {};
-  Object.keys(PRESETS).forEach((id) => {
-    urls[id] = paintAuroraSpace(id);
-  });
-  return urls;
-};

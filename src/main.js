@@ -1,25 +1,54 @@
 import { db, collection, getDocs } from './firebase.js';
-import { variantScenes, buildSkyUrls } from './skies.js';
+import { variantScenes, paintAuroraCanvas } from './skies.js';
 
-const SCENES = variantScenes.map((scene) => ({
-  ...scene,
-  src: null,
-}));
+const SCENES = variantScenes.map((scene) => ({ ...scene }));
 
 let phrases = [];
 let states = [];
 let activeSceneId = 'aurora';
-let skyUrls = {};
+const skyCanvases = {};
+
+const getSkyMesh = () => {
+  const sky = document.querySelector('#world-sky');
+  if (!sky) return null;
+  return sky.getObject3D('mesh') || null;
+};
+
+/** Apply a canvas directly — more reliable than data-URL src swaps on a-sky. */
+const applySkyCanvas = (canvas) => {
+  const sky = document.querySelector('#world-sky');
+  const mesh = getSkyMesh();
+  if (!sky || !mesh || !canvas) return false;
+
+  const THREE = window.AFRAME.THREE;
+  if (mesh.material.map) {
+    mesh.material.map.dispose();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  if ('encoding' in texture && THREE.sRGBEncoding !== undefined) {
+    texture.encoding = THREE.sRGBEncoding;
+  }
+
+  // Leave solid-color mode so the map shows
+  sky.removeAttribute('color');
+  mesh.material.map = texture;
+  mesh.material.color.setHex(0xffffff);
+  mesh.material.needsUpdate = true;
+  return true;
+};
+
+const ensureSkyCanvas = (sceneId) => {
+  if (!skyCanvases[sceneId]) {
+    skyCanvases[sceneId] = paintAuroraCanvas(sceneId);
+  }
+  return skyCanvases[sceneId];
+};
 
 const setScene = (sceneId) => {
   const scene = SCENES.find((s) => s.id === sceneId);
   if (!scene) return;
-
-  const sky = document.querySelector('#world-sky');
-  const src = skyUrls[scene.id];
-  if (sky && src) {
-    sky.setAttribute('src', src);
-  }
 
   activeSceneId = sceneId;
   document.querySelectorAll('.scene-btn').forEach((btn) => {
@@ -27,6 +56,22 @@ const setScene = (sceneId) => {
     btn.setAttribute('color', selected ? '#4ade80' : '#1e293b');
     btn.setAttribute('opacity', selected ? 0.95 : 0.75);
   });
+
+  const canvas = ensureSkyCanvas(sceneId);
+  const applied = applySkyCanvas(canvas);
+  if (!applied) {
+    // Mesh may not exist yet — retry when a-sky is ready
+    const sky = document.querySelector('#world-sky');
+    if (sky) {
+      sky.addEventListener(
+        'object3dset',
+        () => {
+          applySkyCanvas(ensureSkyCanvas(sceneId));
+        },
+        { once: true }
+      );
+    }
+  }
 };
 
 const buildScenePicker = () => {
@@ -105,14 +150,22 @@ const fetchPhrases = async () => {
   }
 };
 
-document.addEventListener('DOMContentLoaded', async () => {
+const whenSceneReady = (callback) => {
+  const sceneEl = document.querySelector('a-scene');
+  if (!sceneEl) return;
+  if (sceneEl.hasLoaded) {
+    callback();
+  } else {
+    sceneEl.addEventListener('loaded', callback, { once: true });
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
   buildScenePicker();
   fetchPhrases();
 
-  try {
-    skyUrls = await buildSkyUrls();
+  whenSceneReady(() => {
+    // Bake + show default immediately; others bake on first click
     setScene(activeSceneId);
-  } catch (error) {
-    console.error('Sky bake failed', error);
-  }
+  });
 });
