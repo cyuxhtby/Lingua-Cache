@@ -1,5 +1,6 @@
-Abstract study spaces are generated at runtime in src/skies.js (Ink, Nebula, Veil, Ember, Abyss).
+Abstract aurora spaces are generated at runtime in src/skies.js
+(Aurora, Violet, Ember, Ice, Dusk).
 
-Each sky keeps a dark, calm equatorial band so eye-level white phrase text stays readable,
-with artistic atmosphere pushed toward zenith and nadir.
+Goal: Classic aurora awe — neon curtains and atmosphere — while keeping a
+dark equatorial reading band so white phrase text stays legible.
 No third-party sky APIs or paid assets.

@@ -8,7 +8,7 @@ const SCENES = variantScenes.map((scene) => ({
 
 let phrases = [];
 let states = [];
-let activeSceneId = 'ink';
+let activeSceneId = 'aurora';
 let skyUrls = {};
 
 const setScene = (sceneId) => {
