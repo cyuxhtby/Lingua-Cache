@@ -8,10 +8,16 @@
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
 </head>
 <body>
-  <a-scene cursor="rayOrigin: mouse">
-    <!--google font support <a-entity text="value:texthere; color:#FFFFFF; shader: msdf; font:https://raw.githubusercontent.com/etiennepinchon/aframe-fonts/master/fonts/arimo/Arimo-Regular.json;"></a-entity>-->
-    <!-- custom character support https://msdf-bmfont.donmccurdy.com/ -->
-    <!-- Fixed text on 360-degree layout -->
+  <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable, .scene-btn">
+    <a-assets>
+      <img id="sky-plaza" src="assets/img/skies/plaza.jpg" crossorigin="anonymous">
+      <img id="sky-park" src="assets/img/skies/park.jpg" crossorigin="anonymous">
+      <img id="sky-city" src="assets/img/skies/city.jpg" crossorigin="anonymous">
+      <img id="sky-room" src="assets/img/skies/room.jpg" crossorigin="anonymous">
+      <img id="sky-classic" src="assets/img/scene.jpg" crossorigin="anonymous">
+    </a-assets>
+
+    <!-- Phrase panels around the user (spatial word bank) -->
     <a-entity position="-3 1.6 -3">
       <a-box position="0 0 0" width="6" height="2" depth="0.1" color="#fff" opacity="0" class="clickable" rotation="0 45 0">
         <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
@@ -42,8 +48,15 @@
         <a-text class="foreign-text" position="0 0 0.1" font="assets/font/custom-msdf.json" color="white" value="" negate="false" align="center" width="5"></a-text>
       </a-box>
     </a-entity>
-    <a-sky src="assets/img/scene.jpg"></a-sky>
+
+    <!-- Floor scene picker: look down / click to change environment -->
+    <a-entity id="scene-picker" position="0 0.05 0"></a-entity>
+
+    <a-sky id="world-sky" src="#sky-plaza"></a-sky>
+
+    <!-- Quest / WebXR controllers hit phrase panels + scene discs -->
+    <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
+    <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
   </a-scene>
-  <script src="/main.bundle.js"></script>
 </body>
 </html>

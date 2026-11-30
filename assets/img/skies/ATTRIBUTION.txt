@@ -1,0 +1,6 @@
+Poly Haven HDRIs (CC0) — https://polyhaven.com
+Used as 2K tonemapped equirectangular skies:
+  plaza.jpg  ← venice_sunset
+  park.jpg   ← spruit_sunrise
+  city.jpg   ← modern_buildings_2
+  room.jpg   ← small_empty_room_3
