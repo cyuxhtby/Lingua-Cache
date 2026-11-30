@@ -1,24 +1,24 @@
 import { db, collection, getDocs } from './firebase.js';
+import { variantScenes, buildSkyUrls } from './skies.js';
 
-const SCENES = [
-  { id: 'plaza', label: 'Plaza', src: '#sky-plaza' },
-  { id: 'park', label: 'Park', src: '#sky-park' },
-  { id: 'city', label: 'City', src: '#sky-city' },
-  { id: 'room', label: 'Room', src: '#sky-room' },
-  { id: 'classic', label: 'Classic', src: '#sky-classic' },
-];
+const SCENES = variantScenes.map((scene) => ({
+  ...scene,
+  src: null,
+}));
 
 let phrases = [];
 let states = [];
-let activeSceneId = 'plaza';
+let activeSceneId = 'classic';
+let skyUrls = {};
 
 const setScene = (sceneId) => {
   const scene = SCENES.find((s) => s.id === sceneId);
   if (!scene) return;
 
   const sky = document.querySelector('#world-sky');
-  if (sky) {
-    sky.setAttribute('src', scene.src);
+  const src = skyUrls[scene.id];
+  if (sky && src) {
+    sky.setAttribute('src', src);
   }
 
   activeSceneId = sceneId;
@@ -32,14 +32,14 @@ const setScene = (sceneId) => {
 const buildScenePicker = () => {
   const picker = document.querySelector('#scene-picker');
   if (!picker) return;
+  picker.innerHTML = '';
 
   const radius = 1.35;
   const count = SCENES.length;
 
   SCENES.forEach((scene, index) => {
-    // Arc in front of the user (facing -Z) so looking down-forward finds the discs
     const t = count === 1 ? 0.5 : index / (count - 1);
-    const angle = -Math.PI / 2 + t * Math.PI; // left → front → right
+    const angle = -Math.PI / 2 + t * Math.PI;
     const x = Math.sin(angle) * radius;
     const z = -Math.cos(angle) * radius;
 
@@ -51,7 +51,6 @@ const buildScenePicker = () => {
     btn.setAttribute('height', 0.04);
     btn.setAttribute('color', scene.id === activeSceneId ? '#4ade80' : '#1e293b');
     btn.setAttribute('opacity', scene.id === activeSceneId ? 0.95 : 0.75);
-    btn.setAttribute('rotation', '0 0 0');
 
     const label = document.createElement('a-text');
     label.setAttribute('value', scene.label);
@@ -106,8 +105,16 @@ const fetchPhrases = async () => {
   }
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   buildScenePicker();
-  setScene(activeSceneId);
   fetchPhrases();
+
+  try {
+    skyUrls = await buildSkyUrls();
+    setScene(activeSceneId);
+  } catch (error) {
+    console.error('Sky bake failed, falling back to classic asset', error);
+    const sky = document.querySelector('#world-sky');
+    if (sky) sky.setAttribute('src', '#sky-classic');
+  }
 });

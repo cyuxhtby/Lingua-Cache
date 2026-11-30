@@ -10,10 +10,7 @@
 <body>
   <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable, .scene-btn">
     <a-assets>
-      <img id="sky-plaza" src="assets/img/skies/plaza.jpg" crossorigin="anonymous">
-      <img id="sky-park" src="assets/img/skies/park.jpg" crossorigin="anonymous">
-      <img id="sky-city" src="assets/img/skies/city.jpg" crossorigin="anonymous">
-      <img id="sky-room" src="assets/img/skies/room.jpg" crossorigin="anonymous">
+      <!-- Original aurora plate — the aesthetic bar for every other sky -->
       <img id="sky-classic" src="assets/img/scene.jpg" crossorigin="anonymous">
     </a-assets>
 
@@ -49,12 +46,11 @@
       </a-box>
     </a-entity>
 
-    <!-- Floor scene picker: look down / click to change environment -->
+    <!-- Floor scene picker: Classic + procedural awe skies -->
     <a-entity id="scene-picker" position="0 0.05 0"></a-entity>
 
-    <a-sky id="world-sky" src="#sky-plaza"></a-sky>
+    <a-sky id="world-sky" src="#sky-classic"></a-sky>
 
-    <!-- Quest / WebXR controllers hit phrase panels + scene discs -->
     <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
     <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .scene-btn; far: 10"></a-entity>
   </a-scene>
