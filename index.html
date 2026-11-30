@@ -12,136 +12,77 @@
       margin: 0;
       height: 100%;
       background: #060812;
-      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    }
-    #lobby {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1.25rem;
-      padding: 2rem;
-      background:
-        radial-gradient(ellipse at 50% 20%, rgba(40, 255, 150, 0.12), transparent 55%),
-        radial-gradient(ellipse at 70% 80%, rgba(80, 120, 255, 0.1), transparent 50%),
-        #060812;
-      color: #f8fafc;
-      text-align: center;
-    }
-    #lobby[hidden] { display: none !important; }
-    #lobby h1 {
-      margin: 0;
-      font-size: clamp(2.4rem, 6vw, 4rem);
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-    #lobby p {
-      margin: 0;
-      max-width: 28rem;
-      color: #94a3b8;
-      font-size: 1.05rem;
-    }
-    #lang-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      justify-content: center;
-      max-width: 36rem;
-      margin-top: 0.5rem;
-    }
-    .lang-btn, #change-lang {
-      appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(2, 6, 23, 0.65);
-      color: #f8fafc;
-      padding: 0.85rem 1.25rem;
-      font: inherit;
-      font-size: 1rem;
-      cursor: pointer;
-      border-radius: 0.35rem;
-      transition: border-color 120ms ease, background 120ms ease;
-    }
-    .lang-btn:hover, #change-lang:hover {
-      border-color: #4ade80;
-      background: rgba(15, 23, 42, 0.9);
     }
     #hud {
       position: fixed;
-      top: 0.85rem;
-      left: 0.85rem;
-      z-index: 15;
+      top: 0.75rem;
+      left: 0.75rem;
+      z-index: 20;
       display: flex;
       gap: 0.5rem;
       align-items: center;
-      pointer-events: none;
     }
-    #lang-badge {
-      pointer-events: none;
-      padding: 0.35rem 0.7rem;
-      border-radius: 999px;
-      background: rgba(2, 6, 23, 0.7);
-      color: #e2e8f0;
+    #hud select {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(2, 6, 23, 0.82);
+      color: #f8fafc;
+      padding: 0.45rem 1.75rem 0.45rem 0.7rem;
       font-family: ui-sans-serif, system-ui, sans-serif;
-      font-size: 0.8rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font-size: 0.85rem;
+      letter-spacing: 0.03em;
+      border-radius: 0.35rem;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
+        linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+      background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
     }
-    #change-lang {
-      pointer-events: auto;
-      padding: 0.35rem 0.7rem;
-      font-family: ui-sans-serif, system-ui, sans-serif;
-      font-size: 0.8rem;
+    #hud select:focus {
+      outline: 1px solid #4ade80;
     }
-    #change-lang[hidden], #lang-badge[hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <div id="lobby">
-    <h1>Lingua Cache</h1>
-    <p>Pick a language. You land in a walkable field of phrases. Click to flip meaning. Look down at home for skies.</p>
-    <div id="lang-grid"></div>
-  </div>
-
   <div id="hud">
-    <span id="lang-badge" hidden></span>
-    <button type="button" id="change-lang" hidden>Languages</button>
+    <select id="lang-select" aria-label="Language"></select>
+    <select id="sky-select" aria-label="Sky"></select>
   </div>
 
   <a-scene
     cursor="rayOrigin: mouse"
-    raycaster="objects: .clickable, .scene-btn"
+    raycaster="objects: .clickable"
     background="color: #060812"
   >
-    <a-entity id="rig" position="0 0 0" wasd-controls="acceleration: 35">
+    <a-assets>
+      <img id="sky-fallback" src="assets/img/scene.jpg" crossorigin="anonymous">
+    </a-assets>
+
+    <a-entity id="rig" position="0 0 1.5" wasd-controls="acceleration: 32">
       <a-entity
         id="player-camera"
         camera
-        look-controls
+        look-controls="pointerLockEnabled: false"
         position="0 1.6 0"
       ></a-entity>
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .scene-btn; far: 12"></a-entity>
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .scene-btn; far: 12"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 14"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 14"></a-entity>
     </a-entity>
 
-    <!-- Phrases spawn here after a language is chosen -->
     <a-entity id="phrase-field"></a-entity>
 
-    <!-- Soft ground so walking has a sense of place -->
-    <a-circle
-      position="0 0.01 0"
+    <!-- Quiet ground plane under the gallery path -->
+    <a-plane
+      position="0 0 -10"
       rotation="-90 0 0"
-      radius="28"
-      color="#020617"
-      opacity="0.55"
-    ></a-circle>
+      width="16"
+      height="36"
+      color="#070b16"
+      opacity="0.92"
+    ></a-plane>
 
-    <!-- Sky picker stays at world home -->
-    <a-entity id="scene-picker" position="0 0.05 0"></a-entity>
-
-    <a-sky id="world-sky" color="#060812"></a-sky>
+    <a-sky id="world-sky" src="#sky-fallback"></a-sky>
   </a-scene>
 </body>
 </html>
