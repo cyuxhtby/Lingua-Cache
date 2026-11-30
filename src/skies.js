@@ -1,11 +1,12 @@
 /**
- * Abstract aurora spaces — awe at the Classic threshold, readable at eye level.
- * Neon curtains live at zenith/nadir; the equatorial band stays dark for white text.
+ * Distinct equirect skies — each preset uses a different composition so scenes
+ * feel like different places, not recolors of one aurora strip.
  */
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
+const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 const hash = (x, y) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -41,69 +42,181 @@ const fbm = (x, y, octaves = 4) => {
   return v;
 };
 
-/** Eye-level band on the sky sphere — keep this calm for MSDF glyphs. */
-const readingBand = (v) => Math.exp(-(((v - 0.48) / 0.085) ** 2));
-
 const PRESETS = {
   aurora: {
     label: 'Aurora',
-    base: [4, 10, 28],
-    deep: [1, 3, 10],
-    accentA: [40, 255, 150],
-    accentB: [20, 200, 255],
-    horizon: [120, 40, 150],
-    pillars: 7,
-    intensity: 1.15,
-    stars: 0.997,
+    mode: 'curtains',
+    zenith: [2, 8, 22],
+    mid: [6, 18, 40],
+    horizon: [40, 90, 120],
+    ground: [4, 10, 18],
+    accentA: [40, 255, 160],
+    accentB: [30, 180, 255],
+    fog: '#071420',
+    light: '#4ade80',
+    dressing: 'rings',
   },
-  violet: {
-    label: 'Violet',
-    base: [10, 4, 28],
-    deep: [3, 1, 12],
-    accentA: [200, 80, 255],
+  nebula: {
+    label: 'Nebula',
+    mode: 'clouds',
+    zenith: [12, 4, 36],
+    mid: [55, 18, 90],
+    horizon: [120, 40, 130],
+    ground: [10, 5, 22],
+    accentA: [220, 90, 255],
     accentB: [80, 140, 255],
-    horizon: [180, 50, 120],
-    pillars: 6,
-    intensity: 1.05,
-    stars: 0.9972,
+    fog: '#10061c',
+    light: '#c084fc',
+    dressing: 'orbs',
   },
   ember: {
     label: 'Ember',
-    base: [18, 6, 14],
-    deep: [6, 2, 6],
-    accentA: [255, 170, 60],
-    accentB: [255, 70, 50],
-    horizon: [220, 80, 40],
-    pillars: 5,
-    intensity: 1.0,
-    stars: 0.9975,
+    mode: 'sunset',
+    zenith: [18, 8, 36],
+    mid: [110, 40, 48],
+    horizon: [255, 150, 60],
+    ground: [22, 10, 12],
+    accentA: [255, 190, 80],
+    accentB: [255, 70, 40],
+    fog: '#1a0c08',
+    light: '#fb923c',
+    dressing: 'embers',
   },
-  ice: {
-    label: 'Ice',
-    base: [6, 14, 32],
-    deep: [2, 6, 14],
-    accentA: [140, 230, 255],
-    accentB: [80, 160, 255],
-    horizon: [100, 140, 200],
-    pillars: 8,
-    intensity: 0.95,
-    stars: 0.9968,
+  glacier: {
+    label: 'Glacier',
+    mode: 'crystal',
+    zenith: [8, 18, 36],
+    mid: [30, 70, 100],
+    horizon: [160, 210, 235],
+    ground: [10, 20, 32],
+    accentA: [180, 240, 255],
+    accentB: [90, 170, 255],
+    fog: '#0a1822',
+    light: '#7dd3fc',
+    dressing: 'shards',
   },
-  dusk: {
-    label: 'Dusk',
-    base: [12, 6, 24],
-    deep: [4, 2, 10],
-    accentA: [255, 100, 160],
-    accentB: [120, 80, 255],
-    horizon: [200, 60, 100],
-    pillars: 6,
-    intensity: 1.0,
-    stars: 0.9973,
+  void: {
+    label: 'Void',
+    mode: 'stars',
+    zenith: [2, 2, 10],
+    mid: [8, 10, 28],
+    horizon: [30, 40, 80],
+    ground: [3, 3, 10],
+    accentA: [140, 180, 255],
+    accentB: [200, 120, 255],
+    fog: '#04040c',
+    light: '#a5b4fc',
+    dressing: 'points',
   },
 };
 
-/** 1024×512 keeps Quest/mobile bake under ~1s per scene. */
-export const paintAuroraCanvas = (presetId, width = 1024, height = 512) => {
+const paintPixel = (preset, u, v) => {
+  const p = preset;
+  let r;
+  let g;
+  let b;
+
+  if (p.mode === 'curtains') {
+    const wash = fbm(u * 2.2, v * 1.4, 4);
+    [r, g, b] = lerp3(p.zenith, p.mid, smooth(v) * (0.45 + 0.55 * wash));
+    // Soft horizon wash so the default eye-level view isn't a black void
+    const horizonWash = Math.pow(clamp01(1 - Math.abs(v - 0.55) * 3.2), 1.6);
+    [r, g, b] = lerp3([r, g, b], p.horizon, horizonWash * 0.55);
+    const ridge = 0.72 + 0.04 * fbm(u * 5, 1.2, 2);
+    const ground = clamp01((v - ridge) / 0.14);
+    [r, g, b] = lerp3([r, g, b], p.ground, ground);
+
+    const warp = fbm(u * 2.5, v * 3.0, 3) * 0.08;
+    const pillars = Math.pow(Math.abs(Math.sin((u + warp) * Math.PI * 7)), 2.4);
+    const band =
+      Math.pow(clamp01((0.62 - v) / 0.5), 0.65) * Math.pow(clamp01(v / 0.12), 0.4);
+    const sheet = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin((u + warp) * Math.PI * 3.5 + fbm(u * 2, v * 2, 2) * 4), 1.8);
+    const glow = (pillars * 0.85 + sheet * 0.45) * band * (0.8 + 0.2 * fbm(u * 8, v * 4, 2));
+    const tint = clamp01(fbm(u * 1.5 + 2, v * 2, 2));
+    const [ar, ag, ab] = lerp3(p.accentA, p.accentB, tint);
+    r += ar * glow * 1.15;
+    g += ag * glow * 1.15;
+    b += ab * glow * 1.15;
+  } else if (p.mode === 'clouds') {
+    const n1 = fbm(u * 3.0, v * 2.2, 5);
+    const n2 = fbm(u * 6.0 + 4, v * 3.5, 4);
+    const cloud = Math.pow(clamp01(n1 * 0.7 + n2 * 0.45), 1.6);
+    [r, g, b] = lerp3(p.zenith, p.mid, smooth(v * 0.9 + n1 * 0.2));
+    const [ar, ag, ab] = lerp3(p.accentA, p.accentB, n2);
+    r = mix(r, ar, cloud * 0.85);
+    g = mix(g, ag, cloud * 0.85);
+    b = mix(b, ab, cloud * 0.85);
+    const rim = Math.pow(clamp01(1 - Math.abs(v - 0.58) * 5), 2);
+    [r, g, b] = lerp3([r, g, b], p.horizon, rim * 0.35);
+    const ground = clamp01((v - 0.78) / 0.22);
+    [r, g, b] = lerp3([r, g, b], p.ground, ground);
+  } else if (p.mode === 'sunset') {
+    const sunU = 0.72;
+    const sunV = 0.58;
+    const dist = Math.hypot((u - sunU) * 1.6, (v - sunV) * 2.2);
+    const sun = Math.pow(clamp01(1 - dist * 2.4), 3.2);
+    const glow = Math.pow(clamp01(1 - dist * 1.1), 2.0);
+    [r, g, b] = lerp3(p.zenith, p.mid, smooth(v));
+    [r, g, b] = lerp3([r, g, b], p.horizon, Math.pow(clamp01(1 - Math.abs(v - 0.55) * 4), 1.8) * 0.7);
+    r = mix(r, p.accentA[0], glow * 0.75);
+    g = mix(g, p.accentA[1], glow * 0.55);
+    b = mix(b, p.accentA[2], glow * 0.25);
+    r += 255 * sun;
+    g += 210 * sun;
+    b += 120 * sun;
+    const ridge = 0.66 + 0.05 * fbm(u * 8, 2.0, 3);
+    const mountain = clamp01((v - ridge) / 0.04);
+    const sil = [12, 6, 8];
+    [r, g, b] = lerp3([r, g, b], sil, mountain * (v < ridge + 0.08 ? 1 : 0));
+    const ground = clamp01((v - 0.72) / 0.28);
+    [r, g, b] = lerp3([r, g, b], p.ground, ground);
+  } else if (p.mode === 'crystal') {
+    const facet = Math.abs(Math.sin(u * Math.PI * 10 + fbm(u * 2, v * 2, 2))) *
+      Math.abs(Math.cos(v * Math.PI * 6));
+    [r, g, b] = lerp3(p.zenith, p.mid, smooth(v));
+    const ice = Math.pow(facet, 1.8) * Math.pow(clamp01(1 - Math.abs(v - 0.4) * 2.2), 1.2);
+    const [ar, ag, ab] = lerp3(p.accentA, p.accentB, fbm(u * 3, v * 3, 2));
+    r += ar * ice * 0.9;
+    g += ag * ice * 0.9;
+    b += ab * ice * 0.9;
+    const haze = Math.pow(clamp01(1 - Math.abs(v - 0.6) * 3.5), 2);
+    [r, g, b] = lerp3([r, g, b], p.horizon, haze * 0.4);
+    const ground = clamp01((v - 0.8) / 0.2);
+    [r, g, b] = lerp3([r, g, b], p.ground, ground);
+  } else {
+    // void / starfield
+    [r, g, b] = lerp3(p.zenith, p.mid, smooth(v * 0.85 + fbm(u * 1.2, v * 1.2, 3) * 0.15));
+    const milky = Math.pow(fbm(u * 2.5 + 1, v * 1.8, 5), 2.4) * 0.55;
+    const [ar, ag, ab] = lerp3(p.accentA, p.accentB, fbm(u * 1.4, v * 2, 2));
+    r += ar * milky;
+    g += ag * milky;
+    b += ab * milky;
+    const ground = clamp01((v - 0.82) / 0.18);
+    [r, g, b] = lerp3([r, g, b], p.ground, ground);
+  }
+
+  // Stars (skip bright sun core in ember)
+  if (v < 0.72 && (p.mode !== 'sunset' || Math.hypot(u - 0.72, v - 0.58) > 0.12)) {
+    const sx = Math.floor(u * 900);
+    const sy = Math.floor(v * 450);
+    const h = hash(sx, sy);
+    if (h > 0.9965) {
+      const tw = 130 + hash(sy, sx) * 125;
+      r += tw;
+      g += tw;
+      b += tw;
+    } else if (h > 0.993 && p.mode === 'stars') {
+      const tw = 80 + hash(sy, sx) * 90;
+      r += tw * 0.7;
+      g += tw * 0.8;
+      b += tw;
+    }
+  }
+
+  return [Math.min(255, r), Math.min(255, g), Math.min(255, b)];
+};
+
+export const paintAuroraCanvas = (presetId, width = 1536, height = 768) => {
   const p = PRESETS[presetId];
   if (!p) return null;
 
@@ -116,95 +229,13 @@ export const paintAuroraCanvas = (presetId, width = 1024, height = 512) => {
 
   for (let y = 0; y < height; y += 1) {
     const v = y / (height - 1);
-    const read = readingBand(v);
-    const pole = Math.pow(Math.abs(v - 0.48) * 2.05, 1.35);
-    const drama = (1 - read) * (0.4 + 0.6 * pole);
-
     for (let x = 0; x < width; x += 1) {
       const u = x / width;
       const i = (y * width + x) * 4;
-
-      const wash = fbm(u * 2.0 + 0.2, v * 1.5, 4);
-      let r = mix(p.deep[0], p.base[0], 0.3 + 0.7 * wash);
-      let g = mix(p.deep[1], p.base[1], 0.3 + 0.7 * wash);
-      let b = mix(p.deep[2], p.base[2], 0.3 + 0.7 * wash);
-
-      const horizonGlow =
-        Math.pow(clamp01(1 - Math.abs(v - 0.55) * 7), 2.2) * (1 - read * 0.85);
-      r = mix(r, p.horizon[0], horizonGlow * 0.45);
-      g = mix(g, p.horizon[1], horizonGlow * 0.45);
-      b = mix(b, p.horizon[2], horizonGlow * 0.45);
-
-      const warp = fbm(u * 2.4, v * 3.0, 3) * 0.1;
-      const pillarU = u + warp;
-      const pillars = Math.pow(
-        Math.abs(Math.sin(pillarU * Math.PI * p.pillars)),
-        2.8
-      );
-      const sheet =
-        0.4 +
-        0.6 *
-          Math.pow(
-            0.5 +
-              0.5 *
-                Math.sin(
-                  pillarU * Math.PI * (p.pillars * 0.55) +
-                    fbm(u * 3.5, v * 2.0, 2) * 5.0
-                ),
-            2.0
-          );
-
-      const upperBand =
-        Math.pow(clamp01((0.42 - v) / 0.38), 0.75) *
-        Math.pow(clamp01(v / 0.12), 0.5);
-      const lowerBand =
-        Math.pow(clamp01((v - 0.58) / 0.28), 0.9) *
-        Math.pow(clamp01((0.95 - v) / 0.2), 0.8);
-      const band = (upperBand * 1.0 + lowerBand * 0.55) * drama;
-
-      const curtain = pillars * 0.85 + sheet * 0.5;
-      const flicker = 0.8 + 0.2 * fbm(u * 10.0, v * 5.0, 2);
-      const glow = band * curtain * flicker * p.intensity;
-
-      const tint = clamp01(0.25 + 0.75 * fbm(u * 1.6 + 2.0, v * 2.0, 2));
-      const ar = mix(p.accentA[0], p.accentB[0], tint);
-      const ag = mix(p.accentA[1], p.accentB[1], tint);
-      const ab = mix(p.accentA[2], p.accentB[2], tint);
-
-      r += ar * glow;
-      g += ag * glow;
-      b += ab * glow;
-
-      const bloom = Math.pow(Math.max(0, glow), 0.6) * 0.4;
-      r += ar * bloom;
-      g += ag * bloom;
-      b += ab * bloom;
-
-      if (read < 0.4) {
-        const sx = Math.floor(u * width * 0.42);
-        const sy = Math.floor(v * height * 0.42);
-        if (hash(sx, sy) > p.stars) {
-          const tw = (120 + hash(sy, sx) * 110) * (1 - read);
-          r += tw;
-          g += tw;
-          b += tw;
-        }
-      }
-
-      // Soft reading band keeps white text readable without wiping the aurora
-      const calm = [10, 22, 42];
-      r = mix(r, calm[0], read * 0.5);
-      g = mix(g, calm[1], read * 0.5);
-      b = mix(b, calm[2], read * 0.5);
-
-      const nadir = clamp01((v - 0.84) / 0.16);
-      r = mix(r, p.deep[0], nadir * 0.55);
-      g = mix(g, p.deep[1], nadir * 0.55);
-      b = mix(b, p.deep[2], nadir * 0.55);
-
-      data[i] = Math.min(255, r);
-      data[i + 1] = Math.min(255, g);
-      data[i + 2] = Math.min(255, b);
+      const [r, g, b] = paintPixel(p, u, v);
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
       data[i + 3] = 255;
     }
   }
@@ -213,8 +244,10 @@ export const paintAuroraCanvas = (presetId, width = 1024, height = 512) => {
   return canvas;
 };
 
+export const getSceneMeta = (id) => PRESETS[id] || PRESETS.aurora;
+
 export const variantScenes = Object.keys(PRESETS).map((id) => ({
   id,
   label: PRESETS[id].label,
-  kind: 'abstract-aurora',
+  kind: PRESETS[id].mode,
 }));

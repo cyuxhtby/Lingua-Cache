@@ -11,7 +11,8 @@
     html, body {
       margin: 0;
       height: 100%;
-      background: #060812;
+      background: #04060c;
+      font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
     }
     #hud {
       position: fixed;
@@ -20,23 +21,25 @@
       z-index: 20;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
+      gap: 0.45rem;
       align-items: center;
     }
     #hud select, #hud button {
       appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
       color: #f8fafc;
       padding: 0.45rem 0.75rem;
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      font: inherit;
       font-size: 0.85rem;
-      letter-spacing: 0.03em;
-      border-radius: 0.35rem;
+      letter-spacing: 0.02em;
+      border-radius: 999px;
       cursor: pointer;
     }
     #hud select {
-      padding-right: 1.75rem;
+      padding-right: 1.7rem;
+      border-radius: 0.45rem;
       background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
         linear-gradient(135deg, #94a3b8 50%, transparent 50%);
       background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
@@ -46,56 +49,83 @@
     #hud select:focus, #hud button:focus {
       outline: 1px solid #4ade80;
     }
+    #hud button.ghost {
+      opacity: 0.85;
+    }
     #hint {
       position: fixed;
-      bottom: 0.85rem;
+      bottom: 1rem;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
-      color: rgba(226, 232, 240, 0.75);
-      font-family: ui-sans-serif, system-ui, sans-serif;
+      color: rgba(226, 232, 240, 0.82);
       font-size: 0.78rem;
       text-align: center;
       pointer-events: none;
-      max-width: 90vw;
+      max-width: min(92vw, 36rem);
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      opacity: 1;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    #hint.is-hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(8px);
+      pointer-events: none;
+    }
+    #help-toggle {
+      position: fixed;
+      bottom: 1rem;
+      left: 1rem;
+      z-index: 21;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.78);
+      color: #e2e8f0;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #help-toggle.is-visible {
+      opacity: 1;
+      pointer-events: auto;
     }
   </style>
 </head>
 <body>
   <div id="hud">
     <select id="lang-select" aria-label="Language"></select>
-    <select id="sky-select" aria-label="Sky"></select>
-    <button type="button" id="step-control">Step forward</button>
+    <select id="sky-select" aria-label="Scene"></select>
+    <button type="button" id="next-control">Next phrase</button>
   </div>
-  <div id="hint">WASD or click the ground to move · Space or Step forward · In headset pinch with left hand to teleport</div>
+  <div id="hint">Move with WASD · click the ground to teleport · click a phrase to flip translation</div>
+  <button type="button" id="help-toggle" aria-label="Show controls" title="Controls">?</button>
 
   <a-scene
     webxr="optionalFeatures: hand-tracking, local-floor"
     cursor="rayOrigin: mouse"
     raycaster="objects: .clickable, .teleport-floor"
-    background="color: #060812"
+    background="color: #04060c"
+    fog="type: exponential; color: #04060c; density: 0.012"
   >
     <a-assets>
       <img id="sky-fallback" src="assets/img/scene.jpg" crossorigin="anonymous">
     </a-assets>
 
-    <a-entity id="rig" position="0 0 1.2" wasd-controls="acceleration: 32">
+    <a-entity id="rig" position="0 0 1.2" wasd-controls="acceleration: 28">
       <a-entity
         id="player-camera"
         camera
         look-controls="pointerLockEnabled: false"
         position="0 1.6 0"
-      >
-        <!-- Always in view for hands only: pinch or click to hop forward -->
-        <a-plane
-          id="step-billboard"
-          class="clickable"
-          position="0 -0.55 -1.35"
-          width="0.7"
-          height="0.22"
-          material="shader: flat; color: #0f172a; opacity: 0.75; transparent: true"
-        ></a-plane>
-      </a-entity>
+      ></a-entity>
 
       <a-entity
         hand-tracking-controls="hand: left"
@@ -112,17 +142,31 @@
     </a-entity>
 
     <a-entity id="phrase-field"></a-entity>
+    <a-entity id="world-dressing"></a-entity>
 
+    <!-- Invisible teleport surface — no hard dark slab cutting the sky -->
     <a-plane
       class="teleport-floor clickable"
-      position="0 0.01 -12"
+      position="0 0.01 -10"
       rotation="-90 0 0"
-      width="18"
-      height="40"
-      material="color: #050814; opacity: 0.88; transparent: true; shader: flat"
+      width="40"
+      height="50"
+      material="shader: flat; color: #02040a; opacity: 0.001; transparent: true"
+      shadow="receive: false"
     ></a-plane>
 
-    <a-sky id="world-sky" src="#sky-fallback"></a-sky>
+    <!-- Soft reading disc underfoot, fades into fog -->
+    <a-circle
+      id="ground-glow"
+      position="0 0.02 0"
+      rotation="-90 0 0"
+      radius="3.2"
+      material="shader: flat; color: #4ade80; opacity: 0.08; transparent: true"
+    ></a-circle>
+
+    <a-sky id="world-sky" src="#sky-fallback" material="fog: false; shader: flat"></a-sky>
+    <a-entity light="type: ambient; color: #9fb4d0; intensity: 0.55"></a-entity>
+    <a-entity id="key-light" light="type: point; color: #4ade80; intensity: 0.45; distance: 28" position="0 4 -6"></a-entity>
   </a-scene>
 </body>
 </html>
