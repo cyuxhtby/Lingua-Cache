@@ -4,8 +4,14 @@
   <meta charset="UTF-8">
   <title>Lingua Cache</title>
   <meta name="description" content="Language Learning in Virtual Reality">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04060c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lingua Cache">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/icon-180.png">
   <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
   <style>
     html, body {
@@ -16,110 +22,594 @@
     }
     #hud {
       position: fixed;
-      top: 0.75rem;
-      left: 0.75rem;
+      top: calc(16px + env(safe-area-inset-top));
+      left: calc(16px + env(safe-area-inset-left));
+      right: calc(16px + env(safe-area-inset-right));
       z-index: 20;
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
+      justify-content: space-between;
       align-items: center;
+      pointer-events: none;
     }
-    #hud select, #hud button {
+    #hud button {
+      pointer-events: auto;
       appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(2, 6, 23, 0.78);
-      backdrop-filter: blur(8px);
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(4, 6, 12, 0.62);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       color: #f8fafc;
-      padding: 0.45rem 0.75rem;
-      font: inherit;
-      font-size: 0.85rem;
-      letter-spacing: 0.02em;
-      border-radius: 999px;
+      border-radius: 12px;
       cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 140ms ease, transform 80ms ease;
     }
-    #hud select {
-      padding-right: 1.7rem;
-      border-radius: 0.45rem;
-      background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
-        linear-gradient(135deg, #94a3b8 50%, transparent 50%);
-      background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
-      background-size: 5px 5px, 5px 5px;
-      background-repeat: no-repeat;
+    #hud button:active {
+      transform: scale(0.95);
     }
-    #hud select:focus, #hud button:focus {
-      outline: 1px solid #4ade80;
+    #hud button:hover {
+      border-color: var(--accent, #4ade80);
     }
-    #hud button.ghost {
-      opacity: 0.85;
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
     }
-    #hint {
+    #hud-bottom {
       position: fixed;
-      bottom: 1rem;
+      bottom: calc(24px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
-      color: rgba(226, 232, 240, 0.82);
-      font-size: 0.78rem;
-      text-align: center;
-      pointer-events: none;
-      max-width: min(92vw, 36rem);
-      padding: 0.55rem 0.9rem;
-      border-radius: 999px;
-      background: rgba(2, 6, 23, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      opacity: 1;
-      transition: opacity 0.6s ease, transform 0.6s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    #hint.is-hidden {
-      opacity: 0;
-      transform: translateX(-50%) translateY(8px);
-      pointer-events: none;
-    }
-    #help-toggle {
-      position: fixed;
-      bottom: 1rem;
-      left: 1rem;
-      z-index: 21;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(2, 6, 23, 0.78);
-      color: #e2e8f0;
+    #hud-bottom button {
+      appearance: none;
+      height: 48px;
+      min-width: 48px;
+      padding: 0 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(4, 6, 12, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f8fafc;
       font: inherit;
-      font-size: 0.85rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: 999px;
       cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 140ms ease, transform 80ms ease;
+    }
+    #hud-bottom button:active {
+      transform: scale(0.96);
+    }
+    #hud-bottom button.hud-primary {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #052e16;
+    }
+    #world-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      background: #04060c;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.3s ease;
+      transition: opacity 220ms ease;
     }
-    #help-toggle.is-visible {
+    #world-veil.is-active {
       opacity: 1;
-      pointer-events: auto;
+    }
+
+    /* Mode visibility: 2D Study vs 3D / VR */
+    body[data-view-mode="2d"] a-scene,
+    body[data-view-mode="2d"] #hud,
+    body[data-view-mode="2d"] #hud-bottom,
+    body[data-view-mode="2d"] #world-veil {
+      display: none !important;
+    }
+    body[data-view-mode="3d"] #study-root {
+      display: none !important;
+    }
+    body[data-view-mode="2d"] {
+      overflow-y: auto;
+      background: #04060c;
+      color: #e2e8f0;
+      font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      --accent: #4ade80;
+    }
+
+    /* 2D Study UI: mobile-first tactile layout */
+    #study-root {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
+      min-height: 100%;
+      box-sizing: border-box;
+    }
+    button, select, input {
+      touch-action: manipulation;
+    }
+    .lc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .lc-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lc-select {
+      appearance: none;
+      min-height: 44px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      padding: 0 32px 0 12px;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 500;
+      border-radius: 12px;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
+        linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+      background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .lc-select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .lc-select option {
+      background: #070b14;
+      color: #f8fafc;
+    }
+    .lc-segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .lc-segmented button {
+      appearance: none;
+      border: 0;
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      background: transparent;
+      color: #94a3b8;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lc-segmented button.is-active {
+      background: rgba(74, 222, 128, 0.16);
+      color: #f8fafc;
+    }
+    .lc-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lc-icon-btn {
+      appearance: none;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: transform 80ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .lc-icon-btn:active {
+      transform: translateY(1px);
+    }
+    .lc-icon-btn:hover,
+    .lc-icon-btn.is-active {
+      border-color: var(--accent);
+      color: #f8fafc;
+    }
+    .lc-stage, .lc-words-section {
+      display: grid;
+      gap: 20px;
+    }
+    .lc-filter-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .lc-filter-row::-webkit-scrollbar { display: none; }
+    .lc-pill {
+      appearance: none;
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.55);
+      color: #94a3b8;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .lc-pill.is-active {
+      background: rgba(74, 222, 128, 0.14);
+      border-color: var(--accent);
+      color: #f8fafc;
+    }
+    .lc-kicker {
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .lc-prompt {
+      display: grid;
+      gap: 10px;
+    }
+    .lc-prompt-main {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: #f8fafc;
+    }
+    .lc-verb-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lc-verb-chip {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 9px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .lc-hint-box {
+      margin: 4px 0 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      font-size: 0.88rem;
+    }
+    .lc-serif {
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+    .lc-muted {
+      margin: 0;
+      color: rgba(148, 163, 184, 0.85);
+      font-size: 0.9rem;
+    }
+    .lc-form {
+      display: grid;
+      gap: 14px;
+    }
+    .lc-conj-box {
+      display: flex;
+      align-items: stretch;
+      min-height: 54px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      overflow: hidden;
+      transition: border-color 140ms ease;
+    }
+    .lc-conj-box:focus-within {
+      border-color: var(--accent);
+    }
+    .lc-conj-pronoun {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 16px;
+      background: rgba(148, 163, 184, 0.1);
+      border-right: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .lc-conj-input {
+      appearance: none;
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: #f8fafc;
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 1.15rem;
+      outline: none;
+    }
+    .lc-conj-input::placeholder {
+      color: rgba(148, 163, 184, 0.45);
+    }
+    .lc-chars {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .lc-char-key {
+      appearance: none;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.75);
+      color: #f8fafc;
+      font: inherit;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .lc-char-key:active {
+      border-color: var(--accent);
+      transform: translateY(1px);
+    }
+    .lc-action-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 4px;
+    }
+    .lc-primary-btn {
+      appearance: none;
+      flex: 1;
+      min-height: 48px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 14px;
+      background: #22c55e;
+      color: #052e16;
+      font: inherit;
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #15803d;
+      transition: transform 80ms ease, box-shadow 80ms ease;
+    }
+    .lc-primary-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #15803d;
+    }
+    .lc-primary-btn:disabled {
+      opacity: 0.35;
+      box-shadow: none;
+      cursor: default;
+    }
+    .lc-ending {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .lc-feedback {
+      display: grid;
+      gap: 6px;
+      padding: 14px 16px;
+      border-radius: 14px;
+    }
+    .lc-feedback.is-ok {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+    }
+    .lc-feedback.is-err {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+    }
+    .lc-feedback-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+    .lc-table {
+      display: grid;
+      gap: 8px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .lc-table-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .lc-table-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.2fr;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      align-items: baseline;
+    }
+    .lc-tray {
+      min-height: 60px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.52);
+      border: 1.5px dashed rgba(148, 163, 184, 0.26);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .lc-chip-bank {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .lc-chip {
+      appearance: none;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(148, 163, 184, 0.22);
+      transition: transform 80ms ease, box-shadow 80ms ease, border-color 140ms ease;
+    }
+    .lc-chip:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+    .lc-chip.is-placed {
+      border-color: var(--accent);
+      background: rgba(74, 222, 128, 0.12);
+      box-shadow: 0 2px 0 rgba(74, 222, 128, 0.35);
+    }
+    .lc-chip.is-used {
+      opacity: 0.2;
+      box-shadow: none;
+      cursor: default;
+    }
+    .lc-flip-scene {
+      appearance: none;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      perspective: 1100px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .lc-flip-card {
+      position: relative;
+      width: 100%;
+      min-height: 260px;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lc-flip-scene.is-flipped .lc-flip-card {
+      transform: rotateY(180deg);
+    }
+    .lc-flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px 24px;
+      border-radius: 20px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.72);
+      box-sizing: border-box;
+    }
+    .lc-flip-back {
+      transform: rotateY(180deg);
+      border-color: rgba(74, 222, 128, 0.42);
+      background: rgba(15, 23, 42, 0.88);
+    }
+    .lc-card-text {
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      font-weight: 600;
+      line-height: 1.25;
+      color: #f8fafc;
+    }
+    .lc-card-hint {
+      font-size: 0.78rem;
+      color: rgba(148, 163, 184, 0.7);
+    }
+    .lc-card-note {
+      margin: 0;
+      max-width: 34ch;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      line-height: 1.45;
     }
   </style>
 </head>
-<body>
+<body data-view-mode="2d">
+  <div id="study-root"></div>
+  <div id="world-veil"></div>
   <div id="hud">
-    <select id="lang-select" aria-label="Language"></select>
-    <select id="sky-select" aria-label="Scene"></select>
-    <button type="button" id="next-control">Next phrase</button>
+    <button type="button" id="mode-2d-btn" aria-label="Back to 2D">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="hud-group">
+      <button type="button" id="sky-cycle-btn" aria-label="Change atmosphere">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+      </button>
+      <button type="button" id="deck-deal-btn" aria-label="New set of cards">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </button>
+    </div>
   </div>
-  <div id="hint">Move with WASD · click the ground to teleport · click a phrase to flip translation</div>
-  <button type="button" id="help-toggle" aria-label="Show controls" title="Controls">?</button>
+  <div id="hud-bottom">
+    <button type="button" id="prev-control" aria-label="Previous word">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <button type="button" id="next-control" class="hud-primary" aria-label="Next word">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
 
   <a-scene
     webxr="optionalFeatures: hand-tracking, local-floor"
     cursor="rayOrigin: mouse"
-    raycaster="objects: .clickable, .teleport-floor"
+    raycaster="objects: .clickable"
     background="color: #04060c"
-    fog="type: exponential; color: #04060c; density: 0.012"
+    fog="type: exponential; color: #04060c; density: 0.015"
   >
     <a-assets>
       <img id="sky-fallback" src="assets/img/scene.jpg" crossorigin="anonymous">
     </a-assets>
 
-    <a-entity id="rig" position="0 0 1.2" wasd-controls="acceleration: 28">
+    <a-entity id="rig" position="0 0 0">
       <a-entity
         id="player-camera"
         camera
@@ -128,45 +618,21 @@
       ></a-entity>
 
       <a-entity
-        hand-tracking-controls="hand: left"
-        ground-teleport="rig: #rig; camera: #player-camera"
-      ></a-entity>
-      <a-entity
         hand-tracking-controls="hand: right"
-        raycaster="objects: .clickable, .teleport-floor; far: 14"
+        raycaster="objects: .clickable; far: 14"
         cursor="fuse: false; downEvents: pinchstarted; upEvents: pinchended"
       ></a-entity>
 
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable, .teleport-floor; far: 14"></a-entity>
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable, .teleport-floor; far: 14"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 14"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 14"></a-entity>
     </a-entity>
 
     <a-entity id="phrase-field"></a-entity>
     <a-entity id="world-dressing"></a-entity>
 
-    <!-- Invisible teleport surface — no hard dark slab cutting the sky -->
-    <a-plane
-      class="teleport-floor clickable"
-      position="0 0.01 -10"
-      rotation="-90 0 0"
-      width="40"
-      height="50"
-      material="shader: flat; color: #02040a; opacity: 0.001; transparent: true"
-      shadow="receive: false"
-    ></a-plane>
-
-    <!-- Soft reading disc underfoot, fades into fog -->
-    <a-circle
-      id="ground-glow"
-      position="0 0.02 0"
-      rotation="-90 0 0"
-      radius="3.2"
-      material="shader: flat; color: #4ade80; opacity: 0.08; transparent: true"
-    ></a-circle>
-
     <a-sky id="world-sky" src="#sky-fallback" material="fog: false; shader: flat"></a-sky>
-    <a-entity light="type: ambient; color: #9fb4d0; intensity: 0.55"></a-entity>
-    <a-entity id="key-light" light="type: point; color: #4ade80; intensity: 0.45; distance: 28" position="0 4 -6"></a-entity>
+    <a-entity light="type: ambient; color: #9fb4d0; intensity: 0.6"></a-entity>
+    <a-entity id="key-light" light="type: point; color: #4ade80; intensity: 0.5; distance: 24" position="0 4 0"></a-entity>
   </a-scene>
 </body>
 </html>
