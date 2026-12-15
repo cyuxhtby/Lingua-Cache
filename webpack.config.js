@@ -32,6 +32,8 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: 'assets', to: 'assets' },
+        { from: 'manifest.webmanifest', to: 'manifest.webmanifest' },
+        { from: 'sw.js', to: 'sw.js' },
       ],
     }),
   ],
